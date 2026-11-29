@@ -139,7 +139,7 @@ def to_responses(obj):
     if system:
         r["instructions"] = system
     if obj.get("max_tokens"):
-        r["max_output_tokens"] = obj["max_tokens"]
+        r["max_output_tokens"] = max(obj["max_tokens"], 16)  # /responses rejects <16; Claude Code's model probe sends 1
     tools = [{"type": "function", "name": t["name"], "description": t.get("description", ""),
               "parameters": t.get("input_schema", {"type": "object"})}
              for t in obj.get("tools") or [] if isinstance(t, dict) and t.get("name")]

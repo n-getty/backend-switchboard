@@ -193,6 +193,8 @@ check("@copilot (gpt): /responses with instructions, function_call / function_ca
       and c["body"]["input"][3] == {"type": "function_call_output", "call_id": "t1", "output": "12:00"}, str(c["body"]))
 check("@copilot (gpt): result comes back as an Anthropic SSE stream with a tool_use",
       st == 200 and b"message_stop" in out and b'"stop_reason": "tool_use"' in out and b'"name": "get_time"' in out, out[-300:])
+st, out, _, _ = post("gpt-6.1-sol@copilot", extra={"max_tokens": 1, "messages": [{"role": "user", "content": "hi"}]})
+check("@copilot (gpt): max_tokens below /responses minimum is raised to 16", SEEN["copilot"]["body"]["max_output_tokens"] == 16)
 st, out, _, _ = post("gpt-6.1-sol@copilot", extra={"messages": [{"role": "user", "content": "hi"}]})
 check("@copilot (gpt): plain answer as a message", st == 200 and json.loads(out)["content"][0]["text"] == "OK"
       and json.loads(out)["stop_reason"] == "end_turn", out)
