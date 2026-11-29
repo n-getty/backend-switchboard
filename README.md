@@ -68,8 +68,8 @@ Export credentials in the environment the router starts from, and `backend-switc
   prose and streaming is emulated; Claude models handle the tool loop, weaker ones (`gpt-4.1`) often stall.
 - **GitHub Copilot (`@copilot`):** `gh auth login` (needs a Copilot seat), or set `COPILOT_GITHUB_TOKEN`, `GH_TOKEN`
   or `GITHUB_TOKEN`. Claude models are forwarded natively (dashed names map to dotted: `claude-opus-5-5` becomes
-  `claude-opus-5.5`); `gpt-*`, `grok-*`, `mai-*` are translated to `/responses` with emulated streaming; `gemini-*`
-  is rejected (400). Add short names under `aliases.copilot`.
+  `claude-opus-5.5`); `gpt-*`, `grok-*`, `mai-*` are translated to `/responses` with emulated streaming; `gemini-*` is
+  translated to `/chat/completions` the same way. Add short names under `aliases.copilot`.
 
 A bare `name@google` is rejected as ambiguous; always add a router tag.
 
