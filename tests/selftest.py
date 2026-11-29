@@ -26,6 +26,14 @@ def mock(name):
         def log_message(self, *a):
             pass
 
+        def do_GET(self):
+            out = json.dumps({"data": [{"id": "gemini-4-neon", "supported_endpoints": ["/chat/completions"]},
+                                       {"id": "gpt-6.1-sol", "supported_endpoints": ["/responses"]}]}).encode()
+            self.send_response(200)
+            self.send_header("content-length", str(len(out)))
+            self.end_headers()
+            self.wfile.write(out)
+
         def do_POST(self):
             raw = self.rfile.read(int(self.headers.get("content-length", 0)))
             body = json.loads(raw)
@@ -36,6 +44,15 @@ def mock(name):
                                              {"type": "message", "content": [{"type": "output_text", "text": "OK"}]}] +
                                   ([{"type": "function_call", "call_id": "c9", "name": "get_time", "arguments": "{\"tz\": \"UTC\"}"}]
                                    if body.get("tools") else [])}).encode()
+                self.send_response(200)
+                self.send_header("content-length", str(len(out)))
+                self.end_headers()
+                return self.wfile.write(out)
+            if self.path == "/chat/completions":
+                tc = [{"id": "c8", "type": "function", "function": {"name": "get_time", "arguments": "{\"tz\": \"UTC\"}"}}]
+                out = json.dumps({"id": "chatcmpl-1", "usage": {"prompt_tokens": 5, "completion_tokens": 2}, "choices": [{
+                    "finish_reason": "tool_calls" if body.get("tools") else "stop",
+                    "message": {"content": "OK", **({"tool_calls": tc} if body.get("tools") else {})}}]}).encode()
                 self.send_response(200)
                 self.send_header("content-length", str(len(out)))
                 self.end_headers()
@@ -176,8 +193,22 @@ check("@copilot (gpt): /responses with instructions, function_call / function_ca
       and c["body"]["input"][3] == {"type": "function_call_output", "call_id": "t1", "output": "12:00"}, str(c["body"]))
 check("@copilot (gpt): result comes back as an Anthropic SSE stream with a tool_use",
       st == 200 and b"message_stop" in out and b'"stop_reason": "tool_use"' in out and b'"name": "get_time"' in out, out[-300:])
+st, out, _, _ = post("gpt-6.1-sol@copilot", extra={"max_tokens": 1, "messages": [{"role": "user", "content": "hi"}]})
+check("@copilot (gpt): max_tokens below /responses minimum is raised to 16", SEEN["copilot"]["body"]["max_output_tokens"] == 16)
 st, out, _, _ = post("gpt-6.1-sol@copilot", extra={"messages": [{"role": "user", "content": "hi"}]})
 check("@copilot (gpt): plain answer as a message", st == 200 and json.loads(out)["content"][0]["text"] == "OK"
+      and json.loads(out)["stop_reason"] == "end_turn", out)
+st, out, _, _ = post("gemini-4-neon@copilot", extra=dict(cop, stream=True))
+c = SEEN["copilot"]
+check("@copilot (gemini): /chat/completions with system, tool_calls, tool role messages, tools",
+      c["path"] == "/chat/completions" and c["body"]["max_tokens"] == 99 and c["body"]["tools"][0]["function"]["name"] == "get_time"
+      and [m["role"] for m in c["body"]["messages"]] == ["system", "user", "assistant", "tool", "user"]
+      and c["body"]["messages"][2]["tool_calls"][0]["function"]["arguments"] == "{\"tz\": \"UTC\"}"
+      and c["body"]["messages"][3] == {"role": "tool", "tool_call_id": "t1", "content": "12:00"}, str(c["body"]))
+check("@copilot (gemini): result comes back as an Anthropic SSE stream with a tool_use",
+      st == 200 and b"message_stop" in out and b'"stop_reason": "tool_use"' in out and b'"name": "get_time"' in out, out[-300:])
+st, out, _, _ = post("gemini-4-neon@copilot", extra={"messages": [{"role": "user", "content": "hi"}]})
+check("@copilot (gemini): plain answer as a message", st == 200 and json.loads(out)["content"][0]["text"] == "OK"
       and json.loads(out)["stop_reason"] == "end_turn", out)
 
 ts = {"tools": [{"name": "Read", "input_schema": {}}, {"name": "DeferredToolPlaceholder", "defer_loading": True, "input_schema": {}}],

@@ -6,7 +6,7 @@
   claude-opus-5-5@argo         -> Argo via argo-shim
   beam@alcf / muse@alcf        -> ALCF Minerva (serves the Anthropic Messages API natively; Bearer token)
   gpt-5.4@asksage              -> AskSage /query (translated in-process; needs ASKSAGE_API_KEY)
-  claude-opus-5-5@copilot      -> GitHub Copilot (Claude: native; gpt-*/grok-*: /responses, translated; uses `gh auth token`)
+  claude-opus-5-5@copilot      -> GitHub Copilot (Claude: native; gpt-*/grok-*: /responses, gemini-*: /chat/completions, translated; uses `gh auth token`)
 
 Standard library only (3.8+). Upstream credentials are read per request and never logged.
 """
