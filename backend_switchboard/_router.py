@@ -2,7 +2,7 @@
 """backend-switchboard: one local Anthropic-API endpoint for Claude Code, routed by /model suffix.
 
   claude-opus-5-5              -> Anthropic (your subscription; client headers pass through untouched)
-  claude-opus-5-5@google@mag   -> AMSC MAG   (router tag @mag is stripped; "@google" is MAG's own suffix)
+  claude-opus-5-5@amazon@mag   -> AMSC MAG   (router tag @mag is stripped; "@amazon" is MAG's own provider suffix)
   claude-opus-5-5@argo         -> Argo via argo-shim
   beam@alcf / muse@alcf        -> ALCF Minerva (serves the Anthropic Messages API natively; Bearer token)
   gpt-5.4@asksage              -> AskSage /query (translated in-process; needs ASKSAGE_API_KEY)
@@ -53,7 +53,10 @@ DEFAULTS = {
     # replaces this list ([] shows none).
     "models": [
         {"model": "claude-sonnet-5-5@argo", "label": "Sonnet 5.5 (Argo)"},
-        {"model": "claude-opus-5-5@google@mag", "label": "Opus 5.5 (MAG)"},
+        {"model": "claude-opus-5-5@argo", "label": "Opus 5.5 (Argo)"},
+        {"model": "claude-opus-5-5@amazon@mag", "label": "Opus 5.5 (MAG)"},
+        {"model": "claude-sonnet-5-5@amazon@mag", "label": "Sonnet 5.5 (MAG)"},
+        {"model": "claude-haiku-5-5@amazon@mag", "label": "Haiku 5.5 (MAG)"},
         {"model": "beam@alcf", "label": "Beam (ALCF)"},
         {"model": "muse@alcf", "label": "Muse (ALCF)"},
         {"model": "google-claude-opus-5@asksage", "label": "Claude Opus 5 (AskSage)"},

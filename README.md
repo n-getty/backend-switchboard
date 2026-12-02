@@ -6,7 +6,7 @@ One local endpoint that lets Claude Code switch between model backends with `/mo
 |---|---|
 | `claude-sonnet-5-5` (no tag) | Anthropic, using your own Claude Code login (forwarded untouched) |
 | `claude-sonnet-5-5@argo` | [Argo](https://github.com/n-getty/argo-shim) via a running `argo-shim` |
-| `claude-opus-5-5@google@mag` | AMSC MAG (LiteLLM-style, Bearer auth); `@mag` is stripped, `@google` is MAG's own suffix |
+| `claude-opus-5-5@amazon@mag` | AMSC MAG (LiteLLM-style, Bearer auth); `@mag` is stripped, `@amazon` is MAG's own provider suffix (use whichever your project holds an allocation for) |
 | `beam@alcf`, `muse@alcf` | ALCF inference endpoints (native Anthropic Messages API) |
 | `google-claude-opus-5@asksage` | AskSage, translated in-process to `/query` |
 | `claude-opus-5-5@copilot`, `gpt-6.1-sol@copilot` | GitHub Copilot via your `gh` login |

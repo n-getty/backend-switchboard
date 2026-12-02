@@ -131,9 +131,9 @@ check("anthropic: body bytes identical", a["raw"] == raw)
 check("anthropic: client auth + beta pass through", a["h"].get("authorization") == "Bearer CLIENT-OAUTH" and a["h"].get("anthropic-beta") == "b1,b2")
 check("anthropic: router key not leaked upstream", "x-router-key" not in a["h"])
 
-post("claude-opus-5-5@google@mag")
+post("claude-opus-5-5@amazon@mag")
 m = SEEN["mag"]
-check("@mag: tag stripped, MAG suffix kept", m["body"]["model"] == "claude-opus-5-5@google")
+check("@mag: tag stripped, MAG suffix kept", m["body"]["model"] == "claude-opus-5-5@amazon")
 check("@mag: client auth replaced by Bearer MAG token", m["h"].get("authorization") == "Bearer MAGTOKEN" and "x-api-key" not in m["h"])
 check("@mag: anthropic-beta still forwarded", m["h"].get("anthropic-beta") == "b1,b2")
 
@@ -260,7 +260,7 @@ post("claude-x@asksage", extra=ts)
 check("tool search flattened for @asksage", [t["function"]["name"] for t in SEEN["asksage"]["body"]["tools"]] == ["Read"]
       and "Tool loaded: WebFetch" in SEEN["asksage"]["body"]["message"][-1]["message"])
 
-s, body, _, _ = post("claude-opus-5-5@google")
+s, body, _, _ = post("claude-opus-5-5@amazon")
 check("ambiguous '@google' -> 400 with guidance", s == 400 and b"@mag" in body)
 
 s, body, t_first, _ = post("stream")
