@@ -2,7 +2,7 @@
 """backend-switchboard: one local Anthropic-API endpoint for Claude Code, routed by /model suffix.
 
   claude-opus-5-5              -> Anthropic (your subscription; client headers pass through untouched)
-  claude-opus-5-5@google@mag   -> AMSC MAG   (router tag @mag is stripped; "@google" is MAG's own suffix)
+  claude-opus-5-5@amazon@mag   -> AMSC MAG   (router tag @mag is stripped; "@amazon" is MAG's own provider suffix)
   claude-opus-5-5@argo         -> Argo via argo-shim
   beam@alcf / muse@alcf        -> ALCF Minerva (serves the Anthropic Messages API natively; Bearer token)
   gpt-5.4@asksage              -> AskSage /query (translated in-process; needs ASKSAGE_API_KEY)
@@ -42,6 +42,7 @@ DEFAULTS = {
     "tool_search": "true",
     "anthropic_url": "https://api.anthropic.com",
     "mag_url": "https://mag.genesis.americansciencecloud.org",
+    "mag_token_file": os.path.join(DIR, "amsc_token"),  # re-read on change (wins over $AMSC_TOKEN), so rotating needs no restart
     "argo_settings": os.path.join(HOME, ".claude", "settings.json"),
     "argo_url": None,    # e.g. http://127.0.0.1:20098/argoapi (else $ARGO_SHIM_URL, else read from argo_settings)
     "argo_token": None,  # else argo_settings' apiKeyHelper, else $ARGO_SHIM_TOKEN
@@ -53,7 +54,10 @@ DEFAULTS = {
     # replaces this list ([] shows none).
     "models": [
         {"model": "claude-sonnet-5-5@argo", "label": "Sonnet 5.5 (Argo)"},
-        {"model": "claude-opus-5-5@google@mag", "label": "Opus 5.5 (MAG)"},
+        {"model": "claude-opus-5-5@argo", "label": "Opus 5.5 (Argo)"},
+        {"model": "claude-opus-5-5@amazon@mag", "label": "Opus 5.5 (MAG)"},
+        {"model": "claude-sonnet-5-5@amazon@mag", "label": "Sonnet 5.5 (MAG)"},
+        {"model": "claude-haiku-5-5@amazon@mag", "label": "Haiku 5.5 (MAG)"},
         {"model": "beam@alcf", "label": "Beam (ALCF)"},
         {"model": "muse@alcf", "label": "Muse (ALCF)"},
         {"model": "google-claude-opus-5@asksage", "label": "Claude Opus 5 (AskSage)"},
@@ -145,8 +149,14 @@ def argo_creds(cfg):
     return tok, url
 
 
-def mag_token():
-    return os.environ.get("AMSC_TOKEN")
+def _read_token(path):
+    return open(path).read().strip() or None
+
+
+def mag_token(cfg=None):
+    """MAG bearer token: mag_token_file (re-read when it changes) if present, else $AMSC_TOKEN."""
+    path = (cfg or DEFAULTS)["mag_token_file"]
+    return (cached_file(path, _read_token) if path else None) or os.environ.get("AMSC_TOKEN")
 
 
 _alcf = {"lock": threading.Lock(), "token": None, "at": 0.0}
@@ -180,9 +190,10 @@ def resolve(cfg, model):
     if tag == "anthropic":
         return cfg["anthropic_url"], {}, False, base, tag
     if tag == "mag":
-        tok = mag_token()
+        tok = mag_token(cfg)
         if not tok:
-            raise RouteError(401, "AMSC_TOKEN is not set in the router's environment (restart it after exporting)")
+            raise RouteError(401, "no MAG token: write it to %s (no restart needed) or export AMSC_TOKEN and restart"
+                             % cfg["mag_token_file"])
         return cfg["mag_url"], {"authorization": "Bearer " + tok}, True, base, tag
     if tag == "argo":
         tok, url = argo_creds(cfg)
@@ -395,6 +406,12 @@ class Handler(BaseHTTPRequestHandler):
         conn.request(self.command, u.path.rstrip("/") + self.path, body or None, headers)
         resp = conn.getresponse()
         first = b""
+        if backend == "mag" and resp.status == 401:
+            detail = resp.read(300).decode("utf8", "replace")
+            conn.close()
+            self._err(401, "MAG rejected the token (expired or invalid). Put a fresh one in %s (no restart needed): %s"
+                      % (self.cfg["mag_token_file"], detail))
+            return 401
         if backend == "argo" and resp.status == 200:
             first = resp.read1(8192)
             if any(s in first[:4000] for s in SOFT_ERRORS):
@@ -611,7 +628,8 @@ def cmd_doctor(cfg):
         else "; ".join(problems) + "  -> close running Claude sessions, then run: backend-switchboard migrate")
     tok, url = argo_creds(cfg)
     row(bool(tok and url), "argo", ("token and %s" % url) if tok and url else "set argo_url/argo_token in config.json (optional)")
-    row(bool(mag_token()), "mag", "AMSC_TOKEN set" if mag_token() else "export AMSC_TOKEN (optional)")
+    row(bool(mag_token(cfg)), "mag", ("token from %s or $AMSC_TOKEN" % cfg["mag_token_file"]) if mag_token(cfg)
+        else "write token to %s or export AMSC_TOKEN (optional)" % cfg["mag_token_file"])
     row(bool(os.environ.get("ALCF_INFERENCE_TOKEN") or shutil.which("alcf-tokens")), "alcf",
         "token tools found" if shutil.which("alcf-tokens") or os.environ.get("ALCF_INFERENCE_TOKEN")
         else "uv tool install alcf-ai alcf-tokens; alcf-tokens login inference (optional)")

@@ -6,7 +6,7 @@ One local endpoint that lets Claude Code switch between model backends with `/mo
 |---|---|
 | `claude-sonnet-5-5` (no tag) | Anthropic, using your own Claude Code login (forwarded untouched) |
 | `claude-sonnet-5-5@argo` | [Argo](https://github.com/n-getty/argo-shim) via a running `argo-shim` |
-| `claude-opus-5-5@google@mag` | AMSC MAG (LiteLLM-style, Bearer auth); `@mag` is stripped, `@google` is MAG's own suffix |
+| `claude-opus-5-5@amazon@mag` | AMSC MAG (LiteLLM-style, Bearer auth); `@mag` is stripped, `@amazon` is MAG's own provider suffix (use whichever your project holds an allocation for) |
 | `beam@alcf`, `muse@alcf` | ALCF inference endpoints (native Anthropic Messages API) |
 | `google-claude-opus-5@asksage` | AskSage, translated in-process to `/query` |
 | `claude-opus-5-5@copilot`, `gpt-6.1-sol@copilot` | GitHub Copilot via your `gh` login |
@@ -56,7 +56,7 @@ Export credentials in the environment the router starts from, and `backend-switc
 - **Anthropic (no tag):** nothing to configure.
 - **Argo (`@argo`):** run argo-shim as usual. The router re-reads its token and URL from `~/.claude/settings.json` (or
   `config.json`) on each request. An "ACCESS REVOKED" 200 from an exhausted quota is turned into a 429.
-- **MAG (`@mag`):** export `AMSC_TOKEN`. Set `mag_url` to use another Bearer-auth gateway.
+- **MAG (`@mag`):** write the token to `~/.backend-switchboard/amsc_token` (re-read on change, so rotating it needs no restart; wins over the env var) or export `AMSC_TOKEN` (needs a router restart). Set `mag_url` to use another Bearer-auth gateway.
 - **ALCF (`@alcf`):** `uv tool install alcf-ai alcf-tokens`, then `alcf-tokens login inference` once. The router runs
   `alcf-tokens get-token inference` (cached 2 min) or uses `ALCF_INFERENCE_TOKEN`. `beam` and `muse` are aliases for
   `beam-1.0-fp8` (on the `tara` cluster) and `muse-spark-bf16`; other names pass through. Add aliases under
@@ -92,6 +92,7 @@ Optional `~/.backend-switchboard/config.json`; every key has a default.
 | `tool_search` | `true` | value written to `ENABLE_TOOL_SEARCH` |
 | `anthropic_url` | `https://api.anthropic.com` | no-tag route |
 | `mag_url` | AMSC MAG host | `@mag` route |
+| `mag_token_file` | `~/.backend-switchboard/amsc_token` | MAG bearer token file, re-read on change |
 | `argo_url` / `argo_token` | `$ARGO_SHIM_URL` / `$ARGO_SHIM_TOKEN`, else from `argo_settings` | argo-shim URL (include `/argoapi`) and token |
 | `argo_settings` | `~/.claude/settings.json` | fallback file with `apiKeyHelper` and `env.ANTHROPIC_BASE_URL` |
 | `asksage_url` / `asksage_cert` | `https://api.asksage.anl.gov/server` / none | AskSage server, optional CA bundle |

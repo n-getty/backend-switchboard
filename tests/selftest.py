@@ -38,6 +38,12 @@ def mock(name):
             raw = self.rfile.read(int(self.headers.get("content-length", 0)))
             body = json.loads(raw)
             SEEN[name] = {"path": self.path, "h": {k.lower(): v for k, v in self.headers.items()}, "raw": raw, "body": body}
+            if self.headers.get("authorization") == "Bearer EXPIRED":
+                out = b'{"detail":"expired"}'
+                self.send_response(401)
+                self.send_header("content-length", str(len(out)))
+                self.end_headers()
+                return self.wfile.write(out)
             if self.path == "/responses":
                 out = json.dumps({"id": "resp_abc", "status": "completed", "usage": {"input_tokens": 7, "output_tokens": 3},
                                   "output": [{"type": "reasoning", "summary": []},
@@ -131,11 +137,22 @@ check("anthropic: body bytes identical", a["raw"] == raw)
 check("anthropic: client auth + beta pass through", a["h"].get("authorization") == "Bearer CLIENT-OAUTH" and a["h"].get("anthropic-beta") == "b1,b2")
 check("anthropic: router key not leaked upstream", "x-router-key" not in a["h"])
 
-post("claude-opus-5-5@google@mag")
+post("claude-opus-5-5@amazon@mag")
 m = SEEN["mag"]
-check("@mag: tag stripped, MAG suffix kept", m["body"]["model"] == "claude-opus-5-5@google")
+check("@mag: tag stripped, MAG suffix kept", m["body"]["model"] == "claude-opus-5-5@amazon")
 check("@mag: client auth replaced by Bearer MAG token", m["h"].get("authorization") == "Bearer MAGTOKEN" and "x-api-key" not in m["h"])
 check("@mag: anthropic-beta still forwarded", m["h"].get("anthropic-beta") == "b1,b2")
+
+tokfile = os.path.join(tmp, "amsc_token")
+open(tokfile, "w").write("FILETOKEN\n")
+post("claude-opus-5-5@amazon@mag")
+check("@mag: token file (re-read, no restart) wins over $AMSC_TOKEN", SEEN["mag"]["h"].get("authorization") == "Bearer FILETOKEN")
+open(tokfile, "w").write("EXPIRED\n")
+s, body, _, _ = post("claude-opus-5-5@amazon@mag")
+check("@mag: upstream 401 -> clear 'expired' error naming the token file", s == 401 and b"expired" in body and b"amsc_token" in body, body)
+os.remove(tokfile)
+post("claude-opus-5-5@amazon@mag")
+check("@mag: falls back to $AMSC_TOKEN when file is gone", SEEN["mag"]["h"].get("authorization") == "Bearer MAGTOKEN")
 
 post("claude-sonnet-5-5@argo")
 g = SEEN["argo"]
@@ -260,7 +277,7 @@ post("claude-x@asksage", extra=ts)
 check("tool search flattened for @asksage", [t["function"]["name"] for t in SEEN["asksage"]["body"]["tools"]] == ["Read"]
       and "Tool loaded: WebFetch" in SEEN["asksage"]["body"]["message"][-1]["message"])
 
-s, body, _, _ = post("claude-opus-5-5@google")
+s, body, _, _ = post("claude-opus-5-5@amazon")
 check("ambiguous '@google' -> 400 with guidance", s == 400 and b"@mag" in body)
 
 s, body, t_first, _ = post("stream")
